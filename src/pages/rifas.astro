@@ -1,0 +1,145 @@
+---
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import Icon from '../components/Icon.astro';
+import Photo from '../components/Photo.astro';
+import Layout from '../layouts/Layout.astro';
+import { business, raffle } from '../data/mockData.js';
+import { formatCOP, formatDateLong } from '../scripts/format.js';
+import { ALL_NUMBERS } from '../scripts/raffle.js';
+---
+
+<Layout
+  title={`Rifas · ${business.name}`}
+  description={`Rifa activa de ${business.name}: ${raffle.prize}. Consulta los números libres y aparta el tuyo por WhatsApp.`}
+>
+  <Header />
+  <main>
+    <section class="border-b border-white/10">
+      <div class="wrap py-16 sm:py-24 md:grid md:grid-cols-[1fr_1.6fr] md:gap-16" data-raffle>
+        <!-- Premio -->
+        <div>
+          <p class="eyebrow">Rifa activa</p>
+          <h1 class="title mt-4">{raffle.prize}</h1>
+          <p class="mt-4 max-w-xs text-sm leading-relaxed text-muted">{raffle.description}</p>
+
+          <Photo
+            src={raffle.photo}
+            alt={raffle.prize}
+            label={raffle.photo}
+            class="mt-8 aspect-[4/3] md:aspect-[4/5]"
+          />
+
+          <dl class="mt-8 border-t border-white/10 text-sm">
+            <div class="flex justify-between gap-4 border-b border-white/10 py-3">
+              <dt class="text-muted">Boleta</dt>
+              <dd class="text-bone tabular-nums">{formatCOP(raffle.ticketPrice)}</dd>
+            </div>
+            <div class="flex justify-between gap-4 border-b border-white/10 py-3">
+              <dt class="text-muted">Sorteo</dt>
+              <dd class="text-bone">{formatDateLong(raffle.drawDate)}</dd>
+            </div>
+            <div class="flex justify-between gap-4 border-b border-white/10 py-3">
+              <dt class="text-muted">Libres</dt>
+              <dd class="text-bone tabular-nums" data-free-count>—</dd>
+            </div>
+          </dl>
+          {raffle.drawNote && <p class="mt-4 text-xs text-muted">{raffle.drawNote}</p>}
+        </div>
+
+        <!-- Números -->
+        <div class="mt-14 md:mt-0">
+          <div class="flex items-baseline justify-between gap-4">
+            <p class="eyebrow">Elige tu número</p>
+            <p class="flex items-center gap-4 text-[11px] text-muted">
+              <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full border border-white/40"></span>Libre</span>
+              <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-white/15"></span>Ocupado</span>
+            </p>
+          </div>
+
+          <div class="mt-5 grid grid-cols-10 gap-1 sm:gap-1.5" role="group" aria-label="Números de la rifa" data-numbers>
+            {
+              ALL_NUMBERS.map((n) => (
+                <button
+                  type="button"
+                  data-number={n}
+                  aria-pressed="false"
+                  class="aspect-square rounded-sm border border-white/10 text-[13px] text-bone tabular-nums transition-colors hover:border-copper hover:text-copper disabled:cursor-not-allowed disabled:border-white/5 disabled:text-muted/30 disabled:line-through disabled:hover:border-white/5 aria-pressed:border-copper aria-pressed:bg-copper aria-pressed:text-ink sm:text-sm"
+                >
+                  {n}
+                </button>
+              ))
+            }
+          </div>
+
+          <div class="mt-8 border-t border-white/10 pt-6" aria-live="polite">
+            <p class="text-sm text-muted" data-hint>Toca un número libre para apartarlo.</p>
+            <div data-picked hidden>
+              <a class="btn btn-primary w-full sm:w-auto" target="_blank" rel="noopener" data-whatsapp>
+                <Icon name="whatsapp" size={16} /> <span data-whatsapp-label></span>
+              </a>
+              <p class="mt-4 text-xs text-muted">
+                El número queda apartado cuando te confirmemos por WhatsApp. Pagas en el local.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <Footer />
+</Layout>
+
+<script>
+  import { business, raffle } from '../data/mockData.js';
+  import { formatCOP, formatDateLong } from '../scripts/format.js';
+  import { RAFFLE_KEY, STATUS_LABEL, getNumberStatus, getRaffleState } from '../scripts/raffle.js';
+
+  const root = document.querySelector<HTMLElement>('[data-raffle]');
+
+  if (root) {
+    const $ = (sel: string) => root.querySelector<HTMLElement>(sel)!;
+    let picked: string | null = null;
+
+    function render() {
+      const state = getRaffleState();
+      let free = 0;
+      root!.querySelectorAll<HTMLButtonElement>('[data-number]').forEach((btn) => {
+        const n = btn.dataset.number!;
+        const status = getNumberStatus(n, state);
+        const isFree = status === 'libre';
+        if (isFree) free++;
+        btn.disabled = !isFree;
+        btn.setAttribute('aria-pressed', String(isFree && n === picked));
+        btn.setAttribute('aria-label', `Número ${n}, ${STATUS_LABEL[status as keyof typeof STATUS_LABEL].toLowerCase()}`);
+      });
+      $('[data-free-count]').textContent = `${free} de 100`;
+
+      if (picked && getNumberStatus(picked, state) !== 'libre') picked = null;
+      $('[data-hint]').hidden = !!picked;
+      $('[data-picked]').hidden = !picked;
+      if (picked) {
+        $('[data-whatsapp-label]').textContent = `Apartar número #${picked} por WhatsApp`;
+        const message = `Hola, quiero apartar el número ${picked} de la rifa "${raffle.prize}" (boleta ${formatCOP(raffle.ticketPrice)}, sorteo ${formatDateLong(raffle.drawDate).toLowerCase()}).`;
+        $('[data-whatsapp]').setAttribute(
+          'href',
+          `https://wa.me/${business.whatsapp}?text=${encodeURIComponent(message)}`,
+        );
+      }
+    }
+
+    root.addEventListener('click', (event) => {
+      const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-number]');
+      if (!btn || btn.disabled) return;
+      picked = picked === btn.dataset.number ? null : btn.dataset.number!;
+      render();
+    });
+
+    // Si el panel cambia un número en otra pestaña, se actualiza solo
+    window.addEventListener('storage', (e) => {
+      if (e.key === RAFFLE_KEY || e.key === null) render();
+    });
+
+    render();
+  }
+</script>

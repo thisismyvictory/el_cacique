@@ -1,0 +1,12 @@
+Fotos reales de la barbería
+===========================
+Pon aquí tus fotos con estos nombres y aparecen solas en la página:
+
+  hero.jpg          Foto principal (vertical, ~1200x1500)
+  galeria-1.jpg ... galeria-6.jpg   Galería (vertical 4:5, ~900x1125)
+  barbero-1.jpg ... barbero-3.jpg   Foto de cada barbero (vertical 4:5, ~600x750)
+  producto-1.jpg ... producto-6.jpg Tienda (vertical 4:5, ~600x750)
+  rifa.jpg          Premio de la rifa (vertical 4:5, ~900x1125)
+
+¿Otros nombres o más fotos? Cambia las rutas en src/data/mockData.js
+(heroImage, gallery, barbers, products y raffle). Mientras no exista el archivo se ve el espacio oscuro.

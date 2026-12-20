@@ -1,0 +1,163 @@
+---
+import { raffle } from '../data/mockData.js';
+import { formatDateLong } from '../scripts/format.js';
+import { ALL_NUMBERS } from '../scripts/raffle.js';
+---
+
+<div class="wrap py-10 sm:py-14" data-admin-raffle>
+  <div>
+    <p class="eyebrow">Rifa activa · sorteo {formatDateLong(raffle.drawDate).toLowerCase()}</p>
+    <h1 class="mt-3 font-display text-3xl leading-none font-medium uppercase sm:text-4xl">{raffle.prize}</h1>
+  </div>
+
+  <!-- Resumen -->
+  <dl class="mt-8 grid grid-cols-2 border-y sm:grid-cols-4 border-white/10 text-sm">
+    <div class="py-4 pr-3">
+      <dt class="eyebrow">Libres</dt>
+      <dd class="mt-2 font-display text-2xl tabular-nums" data-count="libre">0</dd>
+    </div>
+    <div class="border-l border-white/10 py-4 pl-4">
+      <dt class="eyebrow">Apartados</dt>
+      <dd class="mt-2 font-display text-2xl tabular-nums" data-count="apartado">0</dd>
+    </div>
+    <div class="border-t border-white/10 py-4 pr-3 sm:border-t-0 sm:border-l sm:pr-0 sm:pl-4">
+      <dt class="eyebrow">Pagados</dt>
+      <dd class="mt-2 font-display text-2xl tabular-nums" data-count="pagado">0</dd>
+    </div>
+    <div class="border-t border-l border-white/10 py-4 pl-4 sm:border-t-0">
+      <dt class="eyebrow">Recaudo</dt>
+      <dd class="mt-2 font-display text-2xl tabular-nums" data-count="cash">$0</dd>
+    </div>
+  </dl>
+
+  <div class="mt-8 md:grid md:grid-cols-[1.6fr_1fr] md:gap-12">
+    <div>
+      <div class="grid grid-cols-10 gap-1 sm:gap-1.5" data-admin-numbers>
+        {
+          ALL_NUMBERS.map((n) => (
+            <button
+              type="button"
+              data-number={n}
+              aria-pressed="false"
+              class="aspect-square rounded-sm border border-white/10 text-[13px] tabular-nums transition-colors hover:border-white/40 aria-pressed:outline aria-pressed:outline-copper sm:text-sm"
+            >
+              {n}
+            </button>
+          ))
+        }
+      </div>
+      <p class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-muted">
+        <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full border border-white/40"></span>Libre</span>
+        <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full border border-copper"></span>Apartado</span>
+        <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-copper"></span>Pagado</span>
+      </p>
+    </div>
+
+    <!-- Número elegido -->
+    <div class="mt-10 border-t border-white/10 pt-6 md:mt-0 md:border-t-0 md:pt-0" aria-live="polite">
+      <p class="text-sm text-muted" data-empty>Toca un número para cambiar su estado.</p>
+      <div data-editor hidden>
+        <p class="eyebrow">Número</p>
+        <p class="mt-2 font-display text-5xl leading-none tabular-nums" data-editor-number></p>
+        <p class="mt-2 text-sm text-muted" data-editor-status></p>
+        <div class="mt-6 flex flex-wrap gap-2">
+          <button type="button" class="btn-sm" data-set="libre">Libre</button>
+          <button type="button" class="btn-sm" data-set="apartado">Apartado</button>
+          <button type="button" class="btn-sm" data-set="pagado">Pagado</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-16 flex items-center justify-between border-t border-white/10 pt-6 text-xs text-muted/70">
+    <p>Demo: los datos se guardan solo en este navegador.</p>
+    <button type="button" class="underline underline-offset-4 hover:text-bone" data-reset-raffle>
+      Restablecer rifa
+    </button>
+  </div>
+</div>
+
+<script>
+  import { raffle } from '../data/mockData.js';
+  import { formatCOP } from '../scripts/format.js';
+  import {
+    RAFFLE_KEY,
+    STATUS_LABEL,
+    getNumberStatus,
+    getRaffleState,
+    resetRaffle,
+    setNumberStatus,
+  } from '../scripts/raffle.js';
+
+  type Status = keyof typeof STATUS_LABEL;
+
+  const root = document.querySelector<HTMLElement>('[data-admin-raffle]');
+
+  if (root) {
+    const $ = (sel: string) => root.querySelector<HTMLElement>(sel)!;
+    let picked: string | null = null;
+
+    const STYLE: Record<Status, string> = {
+      libre: 'border-white/10 text-bone',
+      apartado: 'border-copper text-copper',
+      pagado: 'border-copper bg-copper text-ink',
+    };
+
+    function render() {
+      const state = getRaffleState();
+      const counts: Record<Status, number> = { libre: 0, apartado: 0, pagado: 0 };
+
+      root!.querySelectorAll<HTMLButtonElement>('[data-number]').forEach((btn) => {
+        const n = btn.dataset.number!;
+        const status = getNumberStatus(n, state) as Status;
+        counts[status]++;
+        btn.className = btn.className
+          .split(' ')
+          .filter((c) => !Object.values(STYLE).join(' ').split(' ').includes(c))
+          .concat(STYLE[status].split(' '))
+          .join(' ');
+        btn.setAttribute('aria-pressed', String(n === picked));
+        btn.setAttribute('aria-label', `Número ${n}, ${STATUS_LABEL[status].toLowerCase()}`);
+      });
+
+      (Object.keys(counts) as Status[]).forEach((k) => {
+        $(`[data-count="${k}"]`).textContent = String(counts[k]);
+      });
+      $('[data-count="cash"]').textContent = formatCOP(counts.pagado * raffle.ticketPrice);
+
+      $('[data-empty]').hidden = !!picked;
+      $('[data-editor]').hidden = !picked;
+      if (picked) {
+        const status = getNumberStatus(picked, state) as Status;
+        $('[data-editor-number]').textContent = `#${picked}`;
+        $('[data-editor-status]').textContent = STATUS_LABEL[status];
+        root!.querySelectorAll<HTMLElement>('[data-set]').forEach((b) => {
+          const active = b.dataset.set === status;
+          b.classList.toggle('border-copper', active);
+          b.classList.toggle('text-copper', active);
+        });
+      }
+    }
+
+    root.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      const number = target.closest<HTMLElement>('[data-number]');
+      const set = target.closest<HTMLElement>('[data-set]');
+
+      if (number) picked = picked === number.dataset.number ? null : number.dataset.number!;
+      else if (set && picked) setNumberStatus(picked, set.dataset.set);
+      else if (target.closest('[data-reset-raffle]')) {
+        if (!confirm('Se vuelven a poner los números de ejemplo. ¿Seguir?')) return;
+        resetRaffle();
+        picked = null;
+      } else return;
+      render();
+    });
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === RAFFLE_KEY || e.key === null) render();
+    });
+
+    render();
+  }
+</script>

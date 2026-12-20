@@ -1,0 +1,36 @@
+---
+/**
+ * Foto con respaldo: si el archivo no existe en /public/images/,
+ * queda visible el espacio oscuro con su etiqueta.
+ */
+interface Props {
+  src?: string;
+  alt: string;
+  label?: string;
+  index?: string;
+  class?: string;
+  eager?: boolean;
+}
+
+const { src, alt, label, index, class: className = '', eager = false } = Astro.props;
+---
+
+<div class:list={['relative overflow-hidden rounded-sm bg-surface', className]}>
+  <div class="absolute inset-0 flex flex-col justify-between p-4" aria-hidden="true">
+    {index && <span class="font-display text-xs tracking-[0.2em] text-muted/60">{index}</span>}
+    <span class="mt-auto text-xs text-muted/70">{label}</span>
+  </div>
+  <div class="absolute inset-3 border border-white/5" aria-hidden="true"></div>
+  {
+    src && (
+      <img
+        src={src}
+        alt={alt}
+        loading={eager ? 'eager' : 'lazy'}
+        decoding="async"
+        class="absolute inset-0 h-full w-full object-cover"
+        onerror="this.remove()"
+      />
+    )
+  }
+</div>

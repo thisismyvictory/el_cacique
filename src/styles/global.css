@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #111111;
+  --color-surface: #1a1a1a;
+  --color-bone: #f5f2eb;
+  --color-muted: #a3a09a;
+  --color-copper: #c89b54;
+  --color-copper-soft: #d6ad6b;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Oswald", "Arial Narrow", ui-sans-serif, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    color-scheme: dark;
+  }
+
+  body {
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  section[id] {
+    scroll-margin-top: 3.5rem;
+  }
+
+  ::selection {
+    background: var(--color-copper);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 1px solid var(--color-copper);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-5xl px-5 sm:px-8;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-medium tracking-[0.22em] text-muted uppercase;
+  }
+
+  .title {
+    @apply font-display text-4xl leading-none font-medium tracking-tight uppercase sm:text-5xl;
+  }
+
+  .btn {
+    @apply inline-flex h-12 items-center justify-center gap-2 rounded-sm px-6 text-sm font-medium transition-colors;
+  }
+
+  .btn-primary {
+    @apply bg-copper text-ink hover:bg-copper-soft;
+  }
+
+  .btn-ghost {
+    @apply border border-white/15 text-bone hover:border-white/40;
+  }
+
+  .btn-sm {
+    @apply inline-flex h-8 items-center rounded-sm border border-white/15 px-3 text-xs text-bone transition-colors hover:border-white/40;
+  }
+
+  .field {
+    @apply h-12 w-full rounded-none border-0 border-b border-white/20 bg-transparent px-0 text-base text-bone placeholder:text-muted/50 focus:border-copper focus:outline-none;
+  }
+}

@@ -1,0 +1,64 @@
+---
+import AdminAgenda from '../components/AdminAgenda.astro';
+import AdminRaffle from '../components/AdminRaffle.astro';
+import Icon from '../components/Icon.astro';
+import Layout from '../layouts/Layout.astro';
+import { business } from '../data/mockData.js';
+
+const tabs = [
+  { id: 'agenda', label: 'Agenda' },
+  { id: 'rifa', label: 'Rifa' },
+];
+---
+
+<Layout title={`Panel · ${business.name}`} noindex>
+  <header class="border-b border-white/10">
+    <div class="wrap flex h-14 items-center justify-between">
+      <p class="font-display text-[17px] font-medium tracking-[0.2em] uppercase">
+        {business.name}
+        <span class="ml-2 font-sans text-xs font-normal tracking-normal text-muted normal-case">Panel</span>
+      </p>
+      <a href="/" class="flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-bone">
+        <Icon name="arrow-left" size={14} /> Ver sitio
+      </a>
+    </div>
+  </header>
+
+  <nav class="border-b border-white/10" aria-label="Secciones del panel">
+    <div class="wrap flex gap-7">
+      {
+        tabs.map((tab, i) => (
+          <a
+            href={`#${tab.id}`}
+            data-tab={tab.id}
+            aria-current={i === 0 ? 'page' : undefined}
+            class="-mb-px border-b border-transparent py-3.5 text-sm text-muted transition-colors hover:text-bone aria-[current=page]:border-copper aria-[current=page]:text-bone"
+          >
+            {tab.label}
+          </a>
+        ))
+      }
+    </div>
+  </nav>
+
+  <main>
+    <section data-tab-panel="agenda"><AdminAgenda /></section>
+    <section data-tab-panel="rifa" hidden><AdminRaffle /></section>
+  </main>
+</Layout>
+
+<script>
+  // Pestañas por hash: /admin#rifa abre la rifa directamente
+  function show() {
+    const id = location.hash === '#rifa' ? 'rifa' : 'agenda';
+    document.querySelectorAll<HTMLElement>('[data-tab-panel]').forEach((p) => {
+      p.hidden = p.dataset.tabPanel !== id;
+    });
+    document.querySelectorAll<HTMLElement>('[data-tab]').forEach((t) => {
+      if (t.dataset.tab === id) t.setAttribute('aria-current', 'page');
+      else t.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('hashchange', show);
+  show();
+</script>

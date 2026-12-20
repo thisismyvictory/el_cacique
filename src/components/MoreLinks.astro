@@ -1,0 +1,48 @@
+---
+import Icon from './Icon.astro';
+
+const items = [
+  {
+    eyebrow: 'Productos',
+    text: 'Ceras, aceites y cuidado capilar en el local.',
+    href: '/tienda',
+    cta: 'Ver tienda',
+  },
+  {
+    eyebrow: 'Rifas',
+    text: 'Consulta los números disponibles de la rifa activa.',
+    href: '/rifas',
+    cta: 'Ver rifas',
+  },
+];
+---
+
+<section class="border-b border-white/10">
+  <div class="wrap grid sm:grid-cols-2">
+    {
+      items.map((item, i) => (
+        <a
+          href={item.href}
+          class:list={[
+            'group flex items-end justify-between gap-6 py-8 sm:py-10',
+            i > 0 && 'border-t border-white/10 sm:border-t-0 sm:border-l sm:pl-8',
+            i === 0 && 'sm:pr-8',
+          ]}
+        >
+          <div>
+            <p class="eyebrow">{item.eyebrow}</p>
+            <p class="mt-3 max-w-xs text-sm leading-relaxed text-muted">{item.text}</p>
+          </div>
+          <span class="flex shrink-0 items-center gap-1.5 text-sm text-bone">
+            {item.cta}
+            <Icon
+              name="arrow-right"
+              size={14}
+              class="text-muted transition-all group-hover:translate-x-0.5 group-hover:text-copper"
+            />
+          </span>
+        </a>
+      ))
+    }
+  </div>
+</section>

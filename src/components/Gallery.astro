@@ -1,0 +1,38 @@
+---
+import { business, gallery } from '../data/mockData.js';
+import Icon from './Icon.astro';
+import Photo from './Photo.astro';
+---
+
+<section id="trabajos" class="border-b border-white/10">
+  <div class="wrap py-16 sm:py-24">
+    <div class="flex items-end justify-between gap-6">
+      <div>
+        <p class="eyebrow">Trabajos</p>
+        <h2 class="title mt-4">De la silla</h2>
+      </div>
+      <a
+        href={`https://instagram.com/${business.instagram}`}
+        target="_blank"
+        rel="noopener"
+        class="flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-bone"
+      >
+        Más en Instagram <Icon name="arrow-up-right" size={14} />
+      </a>
+    </div>
+
+    <div class="mt-10 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3">
+      {
+        gallery.map((photo, i) => (
+          <Photo
+            src={photo.src}
+            alt={photo.alt}
+            label={photo.label}
+            index={String(i + 1).padStart(2, '0')}
+            class="aspect-[4/5]"
+          />
+        ))
+      }
+    </div>
+  </div>
+</section>

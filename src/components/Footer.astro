@@ -1,0 +1,90 @@
+---
+import { business } from '../data/mockData.js';
+import { getScheduleSummary } from '../scripts/schedule.js';
+import Icon from './Icon.astro';
+
+const hours = getScheduleSummary();
+const mapsSearch = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+  `${business.address}, ${business.city}, ${business.region}`,
+)}`;
+const waText = encodeURIComponent('Hola, quiero preguntar por un turno.');
+---
+
+<footer>
+  <div class="wrap py-16 sm:py-20">
+    <div class="grid gap-12 md:grid-cols-3 md:gap-10">
+      <div>
+        <p class="eyebrow">Dónde</p>
+        <p class="mt-4 text-bone">{business.address}</p>
+        <p class="text-muted">{business.city}, {business.region}</p>
+        <a
+          href={mapsSearch}
+          target="_blank"
+          rel="noopener"
+          class="mt-4 inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-bone"
+        >
+          <Icon name="map-pin" size={14} /> Cómo llegar
+        </a>
+      </div>
+
+      <div>
+        <p class="eyebrow">Horario</p>
+        <dl class="mt-4 text-sm">
+          {
+            hours.map((row) => (
+              <div class="flex justify-between gap-4 border-b border-white/10 py-2.5 first:pt-0">
+                <dt class="text-muted">{row.days}</dt>
+                <dd class="text-bone tabular-nums">{row.hours}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+
+      <div>
+        <p class="eyebrow">Contacto</p>
+        <a
+          href={`https://wa.me/${business.whatsapp}?text=${waText}`}
+          target="_blank"
+          rel="noopener"
+          class="btn btn-ghost mt-4 w-full sm:w-auto"
+        >
+          <Icon name="whatsapp" size={16} /> WhatsApp {business.whatsappDisplay}
+        </a>
+        <a
+          href={`https://instagram.com/${business.instagram}`}
+          target="_blank"
+          rel="noopener"
+          class="mt-5 flex items-center gap-2 text-sm text-muted transition-colors hover:text-bone"
+        >
+          <Icon name="instagram" size={16} /> @{business.instagram}
+        </a>
+      </div>
+    </div>
+
+    <!-- Mapa: define business.mapEmbedUrl en src/data/mockData.js -->
+    <div class="mt-14 aspect-[4/3] overflow-hidden rounded-sm bg-surface sm:aspect-[21/9]">
+      {
+        business.mapEmbedUrl ? (
+          <iframe
+            src={business.mapEmbedUrl}
+            title={`Mapa de ${business.name}`}
+            class="h-full w-full grayscale invert-[0.9]"
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"
+          />
+        ) : (
+          <div class="flex h-full flex-col items-center justify-center gap-2 border border-white/5 text-center">
+            <Icon name="map-pin" size={20} class="text-muted/60" />
+            <p class="text-xs text-muted/70">Espacio para el mapa</p>
+          </div>
+        )
+      }
+    </div>
+
+    <div class="mt-12 flex items-center justify-between border-t border-white/10 pt-6 text-xs text-muted/60">
+      <p>© {new Date().getFullYear()} Barbería {business.name}</p>
+      <a href="/admin" class="transition-colors hover:text-muted">Panel</a>
+    </div>
+  </div>
+</footer>

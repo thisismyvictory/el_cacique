@@ -1,0 +1,59 @@
+---
+import { business } from '../data/mockData.js';
+
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const links = [
+  { href: '/tienda', label: 'Tienda' },
+  { href: '/rifas', label: 'Rifas' },
+];
+---
+
+<header class="sticky top-0 z-40 border-b border-white/10 bg-ink">
+  <div class="wrap flex h-14 items-center justify-between gap-3">
+    <a
+      href="/"
+      class="shrink-0 font-display text-[15px] font-medium tracking-[0.16em] uppercase sm:text-[17px] sm:tracking-[0.2em]"
+    >
+      {business.name}
+    </a>
+
+    <div class="flex items-center gap-3 sm:gap-6">
+      <p class="hidden items-center gap-2 text-xs text-muted md:flex" data-open-status>
+        <span class="h-1.5 w-1.5 rounded-full bg-muted/50" data-dot></span>
+        <span data-long>&nbsp;</span>
+      </p>
+      <nav class="flex items-center gap-3 sm:gap-5" aria-label="Secciones">
+        {
+          links.map((link) => (
+            <a
+              href={link.href}
+              aria-current={path === link.href ? 'page' : undefined}
+              class="text-[13px] text-muted transition-colors hover:text-bone aria-[current=page]:text-bone"
+            >
+              {link.label}
+            </a>
+          ))
+        }
+      </nav>
+      <a href="/#reservar" class="btn btn-primary h-9 px-3 text-[13px] sm:px-4">Reservar</a>
+    </div>
+  </div>
+</header>
+
+<script>
+  import { getOpenStatus } from '../scripts/schedule.js';
+
+  const el = document.querySelector<HTMLElement>('[data-open-status]');
+
+  function paint() {
+    if (!el) return;
+    const status = getOpenStatus();
+    el.querySelector('[data-long]')!.textContent = status.long;
+    const dot = el.querySelector('[data-dot]')!;
+    dot.classList.toggle('bg-copper', status.open);
+    dot.classList.toggle('bg-muted/50', !status.open);
+  }
+
+  paint();
+  setInterval(paint, 60_000);
+</script>

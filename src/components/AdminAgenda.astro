@@ -1,0 +1,332 @@
+---
+import { barbers } from '../data/mockData.js';
+import Icon from './Icon.astro';
+---
+
+<div class="wrap py-10 sm:py-14" data-admin>
+  <!-- Selector de barbero -->
+  <div class="mb-10 border-b border-white/10 pb-6">
+    <p class="eyebrow">Agenda de</p>
+    <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Barbero">
+      {
+        barbers.map((barber) => (
+          <button
+            type="button"
+            data-pick-barber={barber.id}
+            aria-pressed="false"
+            class="btn-sm h-9 px-4 aria-pressed:border-copper aria-pressed:bg-copper aria-pressed:text-ink"
+          >
+            {barber.name}
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
+  <!-- Navegación de días -->
+  <div class="flex items-end justify-between gap-4">
+    <div>
+      <p class="eyebrow" data-day-tag>Hoy</p>
+      <h1 class="mt-3 font-display text-3xl leading-none font-medium uppercase sm:text-4xl" data-day-title>
+        &nbsp;
+      </h1>
+    </div>
+    <div class="flex items-center gap-1">
+      <button type="button" class="btn-sm h-9 w-9 justify-center px-0" data-nav="-1" aria-label="Día anterior">
+        <Icon name="arrow-left" size={15} />
+      </button>
+      <button type="button" class="btn-sm h-9" data-nav="0">Hoy</button>
+      <button type="button" class="btn-sm h-9 w-9 justify-center px-0" data-nav="1" aria-label="Día siguiente">
+        <Icon name="arrow-right" size={15} />
+      </button>
+    </div>
+  </div>
+
+  <!-- Resumen -->
+  <dl class="mt-8 grid grid-cols-3 border-y border-white/10 text-sm">
+    <div class="py-4 pr-3">
+      <dt class="eyebrow">Citas</dt>
+      <dd class="mt-2 font-display text-2xl tabular-nums" data-stat="count">0</dd>
+    </div>
+    <div class="border-l border-white/10 py-4 pl-4">
+      <dt class="eyebrow">Hechas</dt>
+      <dd class="mt-2 font-display text-2xl tabular-nums" data-stat="done">0</dd>
+    </div>
+    <div class="border-l border-white/10 py-4 pl-4">
+      <dt class="eyebrow">Caja</dt>
+      <dd class="mt-2 font-display text-2xl tabular-nums" data-stat="cash">$0</dd>
+    </div>
+  </dl>
+  <div class="mt-3 flex items-start justify-between gap-4">
+    <p class="text-xs text-muted" data-stat="pending"></p>
+    <button
+      type="button"
+      class="shrink-0 text-xs text-muted underline underline-offset-4 hover:text-bone"
+      data-block-day
+      hidden
+    ></button>
+  </div>
+
+  <!-- Agenda -->
+  <ol class="mt-8 border-t border-white/10" data-agenda></ol>
+  <p class="py-10 text-center text-sm text-muted" data-closed hidden>Este día no trabaja.</p>
+
+  <div data-cancelled-wrap hidden>
+    <p class="eyebrow mt-12">Canceladas</p>
+    <ul class="mt-4 border-t border-white/10" data-cancelled></ul>
+  </div>
+
+  <div class="mt-16 flex items-center justify-between border-t border-white/10 pt-6 text-xs text-muted/70">
+    <p>Demo: los datos se guardan solo en este navegador.</p>
+    <button type="button" class="underline underline-offset-4 hover:text-bone" data-reset>
+      Restablecer demo
+    </button>
+  </div>
+</div>
+
+<script>
+  import {
+    addDays,
+    formatCOP,
+    formatDateLong,
+    formatDuration,
+    formatTime,
+    parseISODate,
+    toISODate,
+    toMinutes,
+  } from '../scripts/format.js';
+  import { barbers } from '../data/mockData.js';
+  import { getBarber, getDuration, getService } from '../scripts/agenda.js';
+  import { getBarberHours, getDaySlots } from '../scripts/schedule.js';
+  import {
+    STORAGE_KEYS,
+    ensureDemo,
+    getAppointments,
+    getBlocks,
+    resetDemo,
+    setBlocks,
+    toggleBlock,
+    updateStatus,
+  } from '../scripts/store.js';
+
+  type Appointment = {
+    id: string;
+    serviceId: string;
+    date: string;
+    time: string;
+    name: string;
+    phone: string;
+    status: 'pendiente' | 'completada' | 'cancelada';
+    source: 'demo' | 'web';
+  };
+
+  const root = document.querySelector<HTMLElement>('[data-admin]')!;
+  const $ = (sel: string) => root.querySelector<HTMLElement>(sel)!;
+  let current = toISODate(new Date());
+
+  // Barbero activo: ?barbero=barbero-2, o el último elegido en este navegador
+  const BARBER_KEY = 'elcacique:panel-barbero:v1';
+  const fromUrl = new URLSearchParams(location.search).get('barbero');
+  let barberId =
+    [fromUrl, localStorage.getItem(BARBER_KEY)].find((id) => id && getBarber(id)) ?? barbers[0].id;
+
+  /** Pequeño ayudante para crear nodos sin innerHTML (los nombres vienen del usuario). */
+  function h(tag: string, className = '', ...children: (Node | string | null)[]) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.append(...children.filter((c): c is Node | string => c !== null));
+    return node;
+  }
+
+  function action(label: string, act: string, value: string, primary = false) {
+    const btn = h('button', primary ? 'btn-sm border-copper bg-copper text-ink hover:bg-copper-soft' : 'btn-sm', label);
+    btn.setAttribute('type', 'button');
+    btn.dataset.action = act;
+    btn.dataset.value = value;
+    return btn;
+  }
+
+  const STATUS_LABEL = { pendiente: 'Pendiente', completada: 'Completada', cancelada: 'Cancelada' };
+
+  function appointmentRow(a: Appointment) {
+    const service = getService(a.serviceId);
+    const done = a.status === 'completada';
+    const phone = a.phone.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3');
+
+    const wa = h('a', 'btn-sm', 'WhatsApp') as HTMLAnchorElement;
+    wa.href = `https://wa.me/57${a.phone}`;
+    wa.target = '_blank';
+    wa.rel = 'noopener';
+
+    const actions = done
+      ? [action('Deshacer', 'pending', a.id), wa]
+      : [action('Completada', 'complete', a.id, true), action('Cancelar', 'cancel', a.id), wa];
+
+    return h(
+      'li',
+      'grid grid-cols-[4.75rem_1fr] gap-4 border-b border-white/10 py-5',
+      h(
+        'div',
+        '',
+        h('p', 'text-sm text-bone tabular-nums', formatTime(a.time)),
+        h('p', 'mt-1 text-xs text-muted', formatDuration(getDuration(a.serviceId))),
+      ),
+      h(
+        'div',
+        done ? 'opacity-60' : '',
+        h(
+          'div',
+          'flex items-start justify-between gap-3',
+          h(
+            'div',
+            'min-w-0',
+            h('p', 'text-bone', a.name),
+            h(
+              'p',
+              'mt-0.5 text-sm text-muted',
+              `${service?.name ?? a.serviceId} · ${formatCOP(service?.price ?? 0)}`,
+            ),
+            h('p', 'mt-0.5 text-xs text-muted tabular-nums', phone),
+          ),
+          h(
+            'div',
+            'shrink-0 text-right',
+            h(
+              'p',
+              `text-[10px] uppercase tracking-[0.18em] ${done ? 'text-copper' : 'text-muted'}`,
+              STATUS_LABEL[a.status],
+            ),
+            a.source === 'web' ? h('p', 'mt-1 text-[10px] uppercase tracking-[0.18em] text-copper', 'Web') : null,
+          ),
+        ),
+        h('div', 'mt-4 flex flex-wrap gap-2', ...actions),
+      ),
+    );
+  }
+
+  function simpleRow(time: string, text: string, textClass: string, btn: HTMLElement) {
+    return h(
+      'li',
+      'grid grid-cols-[4.75rem_1fr] items-center gap-4 border-b border-white/10 py-3',
+      h('p', 'text-sm text-muted tabular-nums', formatTime(time)),
+      h('div', 'flex items-center justify-between gap-3', h('p', `text-sm ${textClass}`, text), btn),
+    );
+  }
+
+  function render() {
+    const date = parseISODate(current);
+    const today = toISODate(new Date());
+    const diff = Math.round((date.getTime() - parseISODate(today).getTime()) / 86_400_000);
+
+    $('[data-day-tag]').textContent =
+      diff === 0 ? 'Hoy' : diff === 1 ? 'Mañana' : diff === -1 ? 'Ayer' : 'Agenda';
+    $('[data-day-title]').textContent = formatDateLong(current);
+
+    root.querySelectorAll<HTMLElement>('[data-pick-barber]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.pickBarber === barberId));
+    });
+
+    const all = getAppointments(current, barberId) as Appointment[];
+    const active = all.filter((a) => a.status !== 'cancelada');
+    const cancelled = all.filter((a) => a.status === 'cancelada');
+    const blocks = getBlocks(barberId, current);
+    const price = (a: Appointment) => getService(a.serviceId)?.price ?? 0;
+
+    // Resumen
+    const completed = active.filter((a) => a.status === 'completada');
+    const pending = active.filter((a) => a.status === 'pendiente');
+    $('[data-stat="count"]').textContent = String(active.length);
+    $('[data-stat="done"]').textContent = String(completed.length);
+    $('[data-stat="cash"]').textContent = formatCOP(completed.reduce((s, a) => s + price(a), 0));
+    $('[data-stat="pending"]').textContent = pending.length
+      ? `Faltan ${pending.length} por atender · ${formatCOP(pending.reduce((s, a) => s + price(a), 0))} por cobrar`
+      : '';
+
+    // Línea de tiempo: horas del día + citas fuera de horario
+    const slots = getDaySlots(date, getBarberHours(getBarber(barberId), date));
+    const times = [...new Set([...slots, ...active.map((a) => a.time), ...blocks])].sort();
+    const covered = (t: string) =>
+      active.some((a) => {
+        const s = toMinutes(a.time);
+        const m = toMinutes(t);
+        return m > s && m < s + getDuration(a.serviceId);
+      });
+
+    const rows: HTMLElement[] = [];
+    for (const time of times) {
+      const appt = active.find((a) => a.time === time);
+      if (appt) rows.push(appointmentRow(appt));
+      else if (covered(time)) continue;
+      else if (blocks.includes(time))
+        rows.push(simpleRow(time, 'Bloqueada', 'text-copper', action('Liberar', 'unblock', time)));
+      else rows.push(simpleRow(time, 'Libre', 'text-muted/60', action('Bloquear', 'block', time)));
+    }
+    $('[data-agenda]').replaceChildren(...rows);
+    $('[data-closed]').hidden = rows.length > 0;
+
+    // Bloquear / liberar todas las horas libres del día
+    const free = slots.filter((t) => !blocks.includes(t) && !active.some((a) => a.time === t) && !covered(t));
+    const blockDay = $('[data-block-day]');
+    blockDay.hidden = free.length === 0 && blocks.length === 0;
+    blockDay.dataset.mode = free.length ? 'block' : 'unblock';
+    blockDay.textContent = free.length ? 'Bloquear lo que queda libre' : 'Liberar todo el día';
+
+    // Canceladas
+    $('[data-cancelled-wrap]').hidden = cancelled.length === 0;
+    $('[data-cancelled]').replaceChildren(
+      ...cancelled.map((a) =>
+        simpleRow(
+          a.time,
+          `${a.name} · ${getService(a.serviceId)?.name ?? ''}`,
+          'text-muted line-through',
+          action('Restaurar', 'pending', a.id),
+        ),
+      ),
+    );
+  }
+
+  root.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement;
+    const nav = target.closest<HTMLElement>('[data-nav]');
+    const btn = target.closest<HTMLElement>('[data-action]');
+    const pick = target.closest<HTMLElement>('[data-pick-barber]');
+    const blockDay = target.closest<HTMLElement>('[data-block-day]');
+
+    if (pick) {
+      barberId = pick.dataset.pickBarber!;
+      localStorage.setItem(BARBER_KEY, barberId);
+    } else if (blockDay) {
+      const date = parseISODate(current);
+      const slots = getDaySlots(date, getBarberHours(getBarber(barberId), date));
+      const booked = getAppointments(current, barberId).filter((a) => a.status !== 'cancelada');
+      const taken = (t: string) =>
+        booked.some((a) => {
+          const s = toMinutes(a.time);
+          return toMinutes(t) >= s && toMinutes(t) < s + getDuration(a.serviceId);
+        });
+      setBlocks(barberId, current, blockDay.dataset.mode === 'block' ? [...getBlocks(barberId, current), ...slots.filter((t) => !taken(t))] : []);
+    } else if (nav) {
+      const step = Number(nav.dataset.nav);
+      current = step === 0 ? toISODate(new Date()) : toISODate(addDays(parseISODate(current), step));
+    } else if (btn) {
+      const { action: act, value } = btn.dataset as { action: string; value: string };
+      if (act === 'complete') updateStatus(value, 'completada');
+      if (act === 'pending') updateStatus(value, 'pendiente');
+      if (act === 'cancel' && confirm('¿Cancelar esta cita? La hora queda libre.')) updateStatus(value, 'cancelada');
+      if (act === 'block' || act === 'unblock') toggleBlock(barberId, current, value);
+    } else if (target.closest('[data-reset]')) {
+      if (!confirm('Se borran las reservas y bloqueos de esta demo. ¿Seguir?')) return;
+      resetDemo();
+      current = toISODate(new Date());
+    } else return;
+    render();
+  });
+
+  // Si se reserva en otra pestaña, el panel se actualiza solo
+  window.addEventListener('storage', (e) => {
+    if (e.key && Object.values(STORAGE_KEYS).includes(e.key)) render();
+  });
+
+  ensureDemo();
+  render();
+</script>

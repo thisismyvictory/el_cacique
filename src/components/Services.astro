@@ -1,0 +1,48 @@
+---
+import { business, services, servicesNote } from '../data/mockData.js';
+import { formatCOP, formatDuration } from '../scripts/format.js';
+import Icon from './Icon.astro';
+---
+
+<section id="servicios" class="border-b border-white/10">
+  <div class="wrap py-16 sm:py-24 md:grid md:grid-cols-[1fr_2fr] md:gap-16">
+    <div>
+      <p class="eyebrow">Servicios</p>
+      <h2 class="title mt-4">Precios claros</h2>
+      <p class="mt-4 max-w-xs text-sm leading-relaxed text-muted">
+        Toca el servicio para reservarlo. Pagas en el local: {business.payments.toLowerCase()}.
+      </p>
+    </div>
+
+    <div class="mt-10 md:mt-0">
+    <ul class="border-t border-white/10">
+      {
+        services.map((service) => (
+          <li class="border-b border-white/10">
+            <a
+              href="#reservar"
+              data-pick-service={service.id}
+              class="group flex items-center gap-5 py-5 sm:py-6"
+            >
+              <div class="min-w-0 flex-1">
+                <p class="text-base font-medium text-bone sm:text-lg">{service.name}</p>
+                <p class="mt-1 text-sm text-muted">{service.description}</p>
+              </div>
+              <div class="text-right">
+                <p class="text-base text-bone tabular-nums">{formatCOP(service.price)}</p>
+                <p class="mt-1 text-xs text-muted tabular-nums">{formatDuration(service.duration)}</p>
+              </div>
+              <Icon
+                name="arrow-right"
+                size={16}
+                class="shrink-0 text-muted transition-all group-hover:translate-x-0.5 group-hover:text-copper"
+              />
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    {servicesNote && <p class="mt-4 text-xs text-muted">{servicesNote}</p>}
+    </div>
+  </div>
+</section>

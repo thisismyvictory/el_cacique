@@ -1,0 +1,334 @@
+---
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import Icon from '../components/Icon.astro';
+import Photo from '../components/Photo.astro';
+import Layout from '../layouts/Layout.astro';
+import { business, products, shopNote } from '../data/mockData.js';
+import { formatCOP } from '../scripts/format.js';
+
+const stepBtn =
+  'flex h-full w-8 items-center justify-center text-base leading-none transition-colors hover:text-bone';
+---
+
+<Layout
+  title={`Tienda · ${business.name}`}
+  description={`Productos para el cabello y la barba en ${business.name}, ${business.city}. Apártalos por WhatsApp.`}
+>
+  <Header />
+  <main>
+    <section class="border-b border-white/10">
+      <div class="wrap py-16 sm:py-24">
+        <div class="md:grid md:grid-cols-[1fr_2fr] md:gap-16">
+          <div>
+            <p class="eyebrow">Tienda</p>
+            <h1 class="title mt-4">Productos</h1>
+          </div>
+          <div class="mt-4 flex items-end justify-between gap-6 md:mt-0">
+            <p class="max-w-sm text-sm leading-relaxed text-muted">{shopNote}</p>
+            <button
+              type="button"
+              class="btn-sm hidden h-9 shrink-0 gap-1.5 px-4 sm:inline-flex lg:hidden"
+              data-cart-open
+            >
+              Carrito <span class="tabular-nums text-muted" data-cart-count>(0)</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-12 lg:grid lg:grid-cols-[1fr_340px] lg:items-start lg:gap-12">
+        <ul class="grid grid-cols-2 gap-x-3 gap-y-10 sm:gap-x-4 md:grid-cols-3 lg:grid-cols-2">
+          {
+            products.map((product, i) => (
+              <li class="flex flex-col">
+                <Photo
+                  src={product.photo}
+                  alt={product.name}
+                  label={product.photo}
+                  index={String(i + 1).padStart(2, '0')}
+                  class="aspect-[4/5]"
+                />
+                <div class="mt-4 flex flex-1 flex-col border-b border-white/10 pb-5">
+                  <div class="flex items-baseline justify-between gap-3">
+                    <h2 class="text-bone">{product.name}</h2>
+                    <p class="shrink-0 text-sm text-bone tabular-nums">{formatCOP(product.price)}</p>
+                  </div>
+                  <p class="mt-1 flex-1 text-xs leading-relaxed text-muted sm:text-sm">{product.description}</p>
+
+                  <div class="mt-4 flex h-8 items-center" data-product={product.id}>
+                    <button
+                      type="button"
+                      class="btn-sm hover:border-copper hover:text-copper"
+                      data-inc={product.id}
+                      data-add
+                    >
+                      Agregar al carrito
+                    </button>
+                    <div class="flex h-8 items-center gap-3" data-in-cart hidden>
+                      <div class="inline-flex h-8 items-center rounded-sm border border-copper text-copper">
+                        <button type="button" class={stepBtn} data-dec={product.id} aria-label={`Quitar una unidad de ${product.name}`}>
+                          −
+                        </button>
+                        <span class="min-w-5 text-center text-xs tabular-nums" data-qty>0</span>
+                        <button type="button" class={stepBtn} data-inc={product.id} aria-label={`Agregar otra unidad de ${product.name}`}>
+                          +
+                        </button>
+                      </div>
+                      <span class="hidden text-xs text-muted sm:inline">en el carrito</span>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            ))
+          }
+        </ul>
+
+        <!-- Resumen fijo en escritorio -->
+        <aside class="hidden lg:sticky lg:top-24 lg:block" aria-labelledby="order-title">
+          <p class="eyebrow border-b border-white/10 pb-4" id="order-title">
+            Tu pedido <span class="tabular-nums" data-cart-count>(0)</span>
+          </p>
+          <div class="max-h-[calc(100dvh-22rem)] overflow-y-auto">
+            <ul data-cart-list></ul>
+            <p class="py-8 text-sm text-muted" data-cart-empty>Aún no has agregado productos.</p>
+          </div>
+          <div class="border-t border-white/10 pt-5" data-cart-footer>
+            <p class="flex items-baseline justify-between gap-4">
+              <span class="eyebrow">Total</span>
+              <span class="font-display text-2xl tabular-nums" data-cart-total>$0</span>
+            </p>
+            <a class="btn btn-primary mt-5 w-full" target="_blank" rel="noopener" data-cart-whatsapp>
+              <Icon name="whatsapp" size={16} /> Pedir todo por WhatsApp
+            </a>
+            <div class="mt-4 flex justify-end">
+              <button
+                type="button"
+                class="shrink-0 text-xs text-muted underline underline-offset-4 hover:text-bone"
+                data-cart-clear
+              >
+                Vaciar
+              </button>
+            </div>
+          </div>
+        </aside>
+        </div>
+      </div>
+    </section>
+    <!-- Espacio para que la barra móvil no tape el footer -->
+    <div class="h-16 lg:hidden" data-cart-spacer hidden></div>
+  </main>
+  <Footer />
+
+  <!-- Barra inferior en móvil y tablet (solo con productos en el carrito) -->
+  <div class="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink lg:hidden" data-cart-bar hidden>
+    <button type="button" class="wrap flex h-16 items-center justify-between gap-4" data-cart-open>
+      <span class="text-sm text-bone">
+        <span class="tabular-nums" data-cart-units>0 productos</span>
+      </span>
+      <span class="flex items-center gap-3">
+        <span class="text-sm text-bone tabular-nums" data-cart-total>$0</span>
+        <span class="btn btn-primary h-9 px-4 text-[13px]">Ver pedido</span>
+      </span>
+    </button>
+  </div>
+
+  <!-- Panel lateral del carrito -->
+  <dialog
+    class="m-0 ml-auto h-dvh max-h-none w-full max-w-md border-0 border-l border-white/10 bg-ink p-0 text-bone backdrop:bg-black/70 open:flex open:flex-col"
+    aria-labelledby="cart-title"
+    data-cart
+  >
+    <div class="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-5 sm:px-8">
+      <p class="eyebrow" id="cart-title">Tu pedido <span class="tabular-nums" data-cart-count>(0)</span></p>
+      <button
+        type="button"
+        class="flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-bone"
+        data-cart-close
+      >
+        <Icon name="x" size={15} /> Cerrar
+      </button>
+    </div>
+
+    <div class="min-h-0 flex-1 overflow-y-auto px-5 sm:px-8">
+            <ul data-cart-list></ul>
+            <p class="py-8 text-sm text-muted" data-cart-empty>Aún no has agregado productos.</p>
+    </div>
+
+    <div class="shrink-0 border-t border-white/10 px-5 pt-5 pb-6 sm:px-8" data-cart-footer>
+            <p class="flex items-baseline justify-between gap-4">
+              <span class="eyebrow">Total</span>
+              <span class="font-display text-2xl tabular-nums" data-cart-total>$0</span>
+            </p>
+            <a class="btn btn-primary mt-5 w-full" target="_blank" rel="noopener" data-cart-whatsapp>
+              <Icon name="whatsapp" size={16} /> Pedir todo por WhatsApp
+            </a>
+            <div class="mt-4 flex justify-end">
+              <button
+                type="button"
+                class="shrink-0 text-xs text-muted underline underline-offset-4 hover:text-bone"
+                data-cart-clear
+              >
+                Vaciar
+              </button>
+            </div>
+          </div>
+  </dialog>
+</Layout>
+
+<script>
+  import { products } from '../data/mockData.js';
+  import { formatCOP } from '../scripts/format.js';
+  import {
+    CART_KEY,
+    addOne,
+    clearCart,
+    getCartSummary,
+    getWhatsAppLink,
+    removeItem,
+    removeOne,
+  } from '../scripts/cart.js';
+
+  const dialog = document.querySelector<HTMLDialogElement>('[data-cart]')!;
+  const all = (sel: string) => document.querySelectorAll<HTMLElement>(sel);
+  const one = (sel: string) => document.querySelector<HTMLElement>(sel)!;
+
+  /** Crea nodos sin innerHTML. */
+  function h(tag: string, className = '', ...children: (Node | string)[]) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.append(...children);
+    return node;
+  }
+
+  function button(label: string, attr: string, id: string, className: string, aria?: string) {
+    const btn = h('button', className, label);
+    btn.setAttribute('type', 'button');
+    btn.setAttribute(attr, id);
+    if (aria) btn.setAttribute('aria-label', aria);
+    return btn;
+  }
+
+  function render() {
+    const { items, count, total } = getCartSummary();
+    const qtyById = new Map(items.map((i) => [i.product.id, i.qty]));
+
+    // Botones de cada producto
+    all('[data-product]').forEach((row) => {
+      const qty = qtyById.get(row.dataset.product!) ?? 0;
+      row.querySelector<HTMLElement>('[data-add]')!.hidden = qty > 0;
+      row.querySelector<HTMLElement>('[data-in-cart]')!.hidden = qty === 0;
+      row.querySelector<HTMLElement>('[data-qty]')!.textContent = String(qty);
+    });
+
+    // Indicadores
+    all('[data-cart-count]').forEach((el) => (el.textContent = `(${count})`));
+    all('[data-cart-total]').forEach((el) => (el.textContent = formatCOP(total)));
+    one('[data-cart-bar]').hidden = count === 0;
+    one('[data-cart-spacer]').hidden = count === 0;
+
+    all('[data-cart-units]').forEach(
+      (el) => (el.textContent = `${count} ${count === 1 ? 'producto' : 'productos'}`),
+    );
+
+    // Listas (resumen de escritorio y panel móvil)
+    all('[data-cart-list]').forEach((list) => list.replaceChildren(...items.map(cartRow)));
+    all('[data-cart-empty]').forEach((el) => (el.hidden = count > 0));
+    all('[data-cart-footer]').forEach((el) => (el.hidden = count === 0));
+    if (count) {
+      const link = getWhatsAppLink();
+      all('[data-cart-whatsapp]').forEach((el) => el.setAttribute('href', link));
+    }
+  }
+
+  const step =
+    'flex h-full w-8 items-center justify-center text-base leading-none text-muted transition-colors hover:text-bone';
+
+  /** Miniatura con respaldo: si la foto no existe queda el número del producto. */
+  function thumb(product: (typeof products)[number]) {
+    const index = String(products.findIndex((p) => p.id === product.id) + 1).padStart(2, '0');
+    const box = h(
+      'div',
+      'relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface',
+      h('span', 'font-display text-[11px] tracking-[0.15em] text-muted/60', index),
+    );
+    box.setAttribute('aria-hidden', 'true');
+    const img = document.createElement('img');
+    img.src = product.photo;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.className = 'absolute inset-0 h-12 w-12 rounded-sm object-cover';
+    img.addEventListener('error', () => img.remove());
+    box.append(img);
+    return box;
+  }
+
+  function cartRow({ product, qty, subtotal }: ReturnType<typeof getCartSummary>['items'][number]) {
+    return h(
+      'li',
+      'flex gap-4 border-b border-white/10 py-5',
+      thumb(product),
+      h(
+        'div',
+        'min-w-0 flex-1',
+        h(
+          'div',
+          'flex items-baseline justify-between gap-4',
+          h('p', 'min-w-0 text-bone', product.name),
+          h('p', 'shrink-0 text-sm text-bone tabular-nums', formatCOP(subtotal)),
+        ),
+        h('p', 'mt-0.5 text-xs text-muted tabular-nums', `${formatCOP(product.price)} c/u`),
+        h(
+          'div',
+          'mt-3 flex items-center justify-between gap-4',
+          h(
+            'div',
+            'inline-flex h-8 items-center rounded-sm border border-white/15',
+            button('−', 'data-dec', product.id, step, `Quitar una unidad de ${product.name}`),
+            h('span', 'min-w-5 text-center text-xs tabular-nums', String(qty)),
+            button('+', 'data-inc', product.id, step, `Agregar otra unidad de ${product.name}`),
+          ),
+          button('Quitar', 'data-remove', product.id, 'text-xs text-muted underline underline-offset-4 hover:text-bone'),
+        ),
+      ),
+    );
+  }
+
+  function openCart() {
+    render();
+    dialog.showModal();
+    document.documentElement.style.overflow = 'hidden';
+  }
+
+  dialog.addEventListener('close', () => (document.documentElement.style.overflow = ''));
+
+  // En escritorio el resumen ya está a la vista: si el panel quedó abierto al agrandar, se cierra
+  matchMedia('(min-width: 64rem)').addEventListener('change', (e) => {
+    if (e.matches && dialog.open) dialog.close();
+  });
+
+  document.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement;
+    const inc = target.closest<HTMLElement>('[data-inc]');
+    const dec = target.closest<HTMLElement>('[data-dec]');
+    const remove = target.closest<HTMLElement>('[data-remove]');
+
+    if (inc) addOne(inc.dataset.inc!);
+    else if (dec) removeOne(dec.dataset.dec!);
+    else if (remove) removeItem(remove.dataset.remove!);
+    else if (target.closest('[data-cart-clear]')) {
+      if (!confirm('¿Vaciar el carrito?')) return;
+      clearCart();
+    } else if (target.closest('[data-cart-open]')) return openCart();
+    else if (target.closest('[data-cart-close]') || target === dialog) return dialog.close();
+    else return;
+    render();
+  });
+
+  // Otra pestaña cambió el carrito
+  window.addEventListener('storage', (e) => {
+    if (e.key === CART_KEY || e.key === null) render();
+  });
+
+  render();
+</script>

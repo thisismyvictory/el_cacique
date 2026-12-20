@@ -1,0 +1,511 @@
+---
+import { barbers, services } from '../data/mockData.js';
+import { formatCOP, formatDuration } from '../scripts/format.js';
+import { getRestDaysLabel } from '../scripts/schedule.js';
+import Icon from './Icon.astro';
+import Photo from './Photo.astro';
+
+const defaultServiceId = services[0]?.id;
+---
+
+<section id="reservar" class="border-b border-white/10">
+  <div class="wrap py-16 sm:py-24 md:grid md:grid-cols-[1fr_2fr] md:gap-16" data-booking>
+    <div>
+      <p class="eyebrow">Reserva</p>
+      <h2 class="title mt-4">Agenda tu turno</h2>
+      <p class="mt-4 max-w-xs text-sm leading-relaxed text-muted">
+        Tres pasos y listo. No hay que pagar nada por adelantado.
+      </p>
+    </div>
+
+    <div class="mt-10 md:mt-0" aria-live="polite">
+      <!-- Progreso -->
+      <div data-progress>
+        <div class="flex gap-1.5" aria-hidden="true">
+          <span class="h-px flex-1 bg-copper" data-bar></span>
+          <span class="h-px flex-1 bg-white/15" data-bar></span>
+          <span class="h-px flex-1 bg-white/15" data-bar></span>
+        </div>
+        <div class="mt-4 flex items-baseline justify-between gap-4">
+          <p class="text-sm text-bone">
+            <span class="text-muted tabular-nums" data-step-count>Paso 1 de 3</span>
+            <span class="mx-1.5 text-white/20">/</span>
+            <span data-step-title>Elige el barbero</span>
+          </p>
+          <button
+            type="button"
+            class="flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-bone"
+            data-back
+            hidden
+          >
+            <Icon name="arrow-left" size={14} /> Atrás
+          </button>
+        </div>
+
+        <!-- Lo elegido hasta ahora -->
+        <div class="mt-6 border-t border-white/10 py-4 text-sm" data-summary hidden>
+          <p class="flex justify-between gap-4">
+            <span class="text-bone" data-summary-barber></span>
+            <span class="text-bone tabular-nums" data-summary-price></span>
+          </p>
+          <p class="mt-1 text-muted" data-summary-when></p>
+        </div>
+      </div>
+
+      <!-- Paso 1: barbero -->
+      <div class="mt-6" data-panel="1">
+        <ul class="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-4">
+          {
+            barbers.map((barber, i) => (
+              <li>
+                <button
+                  type="button"
+                  data-barber={barber.id}
+                  aria-pressed="false"
+                  class="group block w-full text-left"
+                >
+                  <Photo
+                    src={barber.photo}
+                    alt={`Foto de ${barber.name}`}
+                    label={barber.photo}
+                    index={String(i + 1).padStart(2, '0')}
+                    class="aspect-[4/5] outline outline-transparent transition-[outline-color] group-hover:outline-white/40 group-aria-pressed:outline-copper"
+                  />
+                  <span class="mt-3 flex items-center gap-2.5">
+                  <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-white/30 transition-colors group-hover:border-copper group-aria-pressed:border-copper">
+                    <span class="h-2 w-2 rounded-full bg-copper opacity-0 group-aria-pressed:opacity-100" />
+                  </span>
+                    <span class="min-w-0 truncate text-bone" data-barber-name>{barber.name}</span>
+                  </span>
+                  <span class="mt-0.5 block pl-[1.625rem] text-xs text-muted">{getRestDaysLabel(barber)}</span>
+                </button>
+              </li>
+            ))
+          }
+          <li>
+            <button type="button" data-barber="cualquiera" aria-pressed="false" class="group block w-full text-left">
+              <div class="relative flex aspect-[4/5] items-center justify-center rounded-sm border border-dashed border-white/15 outline outline-transparent transition-[outline-color] group-hover:outline-white/40 group-aria-pressed:outline-copper">
+                <span class="font-display text-xs tracking-[0.2em] text-muted/60 absolute top-4 left-4">{String(barbers.length + 1).padStart(2, '0')}</span>
+                <Icon name="clock" size={22} class="text-muted/70" />
+              </div>
+              <span class="mt-3 flex items-center gap-2.5">
+              <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-white/30 transition-colors group-hover:border-copper group-aria-pressed:border-copper">
+                    <span class="h-2 w-2 rounded-full bg-copper opacity-0 group-aria-pressed:opacity-100" />
+                  </span>
+                <span class="min-w-0 truncate text-bone">Cualquiera disponible</span>
+              </span>
+              <span class="mt-0.5 block pl-[1.625rem] text-xs text-muted">El primero que tenga turno libre</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Paso 2: día y hora -->
+      <div data-panel="2" hidden>
+        <p class="eyebrow mt-2">Día</p>
+        <div
+          class="-mx-5 mt-4 flex snap-x scroll-px-5 sm:scroll-px-0 gap-2 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0"
+          data-days
+        >
+        </div>
+
+        <p class="eyebrow mt-8">Hora</p>
+        <div class="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4" data-slots></div>
+        <p class="mt-4 text-sm text-muted" data-slots-empty hidden>
+          No quedan horas libres este día. Prueba con otro.
+        </p>
+      </div>
+
+      <!-- Paso 3: servicio y datos -->
+      <form class="mt-2" data-panel="3" novalidate hidden>
+        <p class="eyebrow">Servicio</p>
+        <ul class="mt-2 border-t border-white/10">
+          {
+            services.map((service) => (
+              <li class="border-b border-white/10">
+                <button
+                  type="button"
+                  data-service={service.id}
+                  aria-pressed={String(service.id === defaultServiceId)}
+                  class="group flex w-full items-center gap-4 py-4 text-left"
+                >
+                  <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-white/30 transition-colors group-hover:border-copper group-aria-pressed:border-copper">
+                    <span class="h-2 w-2 rounded-full bg-copper opacity-0 group-aria-pressed:opacity-100" />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-bone">{service.name}</span>
+                    <span class="block text-xs text-muted">{formatDuration(service.duration)}</span>
+                  </span>
+                  <span class="text-bone tabular-nums">{formatCOP(service.price)}</span>
+                </button>
+              </li>
+            ))
+          }
+        </ul>
+
+        <div class="mt-10 space-y-8">
+          <label class="block">
+            <span class="eyebrow">Nombre</span>
+            <input
+              class="field mt-1"
+              type="text"
+              name="name"
+              autocomplete="name"
+              placeholder="Como te llamamos"
+              maxlength="40"
+              required
+            />
+            <span class="mt-2 block text-xs text-copper" data-error="name" hidden>
+              Escribe tu nombre.
+            </span>
+          </label>
+
+          <label class="block">
+            <span class="eyebrow">WhatsApp</span>
+            <span class="mt-1 flex items-center gap-3 border-b border-white/20 focus-within:border-copper">
+              <span class="text-base text-muted">+57</span>
+              <input
+                class="field border-0"
+                type="tel"
+                name="phone"
+                inputmode="numeric"
+                autocomplete="tel-national"
+                placeholder="300 000 0000"
+                maxlength="14"
+                required
+              />
+            </span>
+            <span class="mt-2 block text-xs text-copper" data-error="phone" hidden>
+              Debe ser un celular de 10 dígitos que empiece por 3.
+            </span>
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn-primary mt-10 w-full sm:w-auto">Confirmar turno</button>
+        <p class="mt-4 text-xs text-muted">Usamos tu número solo para confirmar o mover el turno.</p>
+      </form>
+
+      <!-- Confirmación -->
+      <div data-panel="done" hidden>
+        <p class="flex items-center gap-2 text-sm text-copper">
+          <Icon name="check" size={16} /> Turno reservado
+        </p>
+        <h3 class="mt-4 font-display text-4xl leading-none font-medium uppercase" data-done-title></h3>
+
+        <dl class="mt-8 border-t border-white/10 text-sm">
+          <div class="flex justify-between gap-4 border-b border-white/10 py-3">
+            <dt class="text-muted">Barbero</dt><dd data-done="barber"></dd>
+          </div>
+          <div class="flex justify-between gap-4 border-b border-white/10 py-3">
+            <dt class="text-muted">Servicio</dt><dd class="text-right" data-done="service"></dd>
+          </div>
+          <div class="flex justify-between gap-4 border-b border-white/10 py-3">
+            <dt class="text-muted">Día</dt><dd data-done="date"></dd>
+          </div>
+          <div class="flex justify-between gap-4 border-b border-white/10 py-3">
+            <dt class="text-muted">Hora</dt><dd class="tabular-nums" data-done="time"></dd>
+          </div>
+          <div class="flex justify-between gap-4 border-b border-white/10 py-3">
+            <dt class="text-muted">Duración</dt><dd data-done="duration"></dd>
+          </div>
+          <div class="flex justify-between gap-4 border-b border-white/10 py-3">
+            <dt class="text-muted">Valor</dt><dd class="tabular-nums" data-done="price"></dd>
+          </div>
+          <div class="flex justify-between gap-4 border-b border-white/10 py-3">
+            <dt class="text-muted">WhatsApp</dt><dd class="tabular-nums" data-done="phone"></dd>
+          </div>
+        </dl>
+
+        <p class="mt-6 text-sm leading-relaxed text-muted">
+          Llega cinco minutos antes. Si no alcanzas a venir, avísanos por WhatsApp y liberamos la hora.
+        </p>
+        <div class="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
+          <a class="btn btn-primary" target="_blank" rel="noopener" data-done-whatsapp>
+            <Icon name="whatsapp" size={16} /> Enviar por WhatsApp
+          </a>
+          <button
+            type="button"
+            class="text-sm text-bone underline decoration-white/25 underline-offset-[6px] hover:decoration-copper"
+            data-restart
+          >
+            Agendar otro turno
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { business, schedule } from '../data/mockData.js';
+  import {
+    addDays,
+    formatCOP,
+    formatDateLong,
+    formatDuration,
+    formatTime,
+    toISODate,
+    weekdayShort,
+  } from '../scripts/format.js';
+  import {
+    ANY_BARBER,
+    defaultServiceId,
+    getBarber,
+    getService,
+    getSlots,
+    isSlotAvailable,
+    pickBarber,
+    worksOn,
+  } from '../scripts/agenda.js';
+  import { STORAGE_KEYS, addAppointment, ensureDemo } from '../scripts/store.js';
+
+  type Step = 1 | 2 | 3 | 'done';
+  type State = {
+    step: Step;
+    barberId: string | null;
+    serviceId: string | null;
+    date: string | null;
+    time: string | null;
+  };
+
+  const root = document.querySelector<HTMLElement>('[data-booking]');
+
+  if (root) {
+    ensureDemo();
+
+    const $ = <T extends Element = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+    const state: State = { step: 1, barberId: null, serviceId: defaultServiceId, date: null, time: null };
+
+    const titles: Record<number, string> = {
+      1: 'Elige el barbero',
+      2: 'Elige día y hora',
+      3: 'Servicio y tus datos',
+    };
+    const form = $<HTMLFormElement>('[data-panel="3"]');
+
+    const barberLabel = (id: string | null) =>
+      id === ANY_BARBER ? 'Cualquiera disponible' : (getBarber(id)?.name ?? '');
+
+    function goTo(step: Step) {
+      state.step = step;
+      root!.querySelectorAll<HTMLElement>('[data-panel]').forEach((panel) => {
+        panel.hidden = panel.dataset.panel !== String(step);
+      });
+
+      const done = step === 'done';
+      $('[data-progress]').hidden = done;
+      if (!done) {
+        root!.querySelectorAll('[data-bar]').forEach((bar, i) => {
+          bar.classList.toggle('bg-copper', i < step);
+          bar.classList.toggle('bg-white/15', i >= step);
+        });
+        $('[data-step-count]').textContent = `Paso ${step} de 3`;
+        $('[data-step-title]').textContent = titles[step];
+        $('[data-back]').hidden = step === 1;
+      }
+
+      renderSummary();
+      if (step === 2) renderDays();
+    }
+
+    function renderSummary() {
+      const show = !!state.barberId && (state.step === 2 || state.step === 3);
+      $('[data-summary]').hidden = !show;
+      if (!show) return;
+      const service = state.serviceId ? getService(state.serviceId) : null;
+      $('[data-summary-barber]').textContent = barberLabel(state.barberId);
+      $('[data-summary-price]').textContent = service ? formatCOP(service.price) : '';
+      $('[data-summary-when]').textContent =
+        state.step === 3 && state.date && state.time
+          ? `${formatDateLong(state.date)} · ${formatTime(state.time)}`
+          : service
+            ? `${service.name} · ${formatDuration(service.duration)}`
+            : '';
+    }
+
+    function markPressed(attr: string, value: string | null) {
+      root!.querySelectorAll<HTMLElement>(`[data-${attr}]`).forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.getAttribute(`data-${attr}`) === value));
+      });
+    }
+
+    function selectBarber(id: string) {
+      if (id !== ANY_BARBER && !getBarber(id)) return;
+      if (state.barberId !== id) state.time = null;
+      state.barberId = id;
+      markPressed('barber', id);
+      goTo(2);
+    }
+
+    function selectService(id: string) {
+      if (!getService(id)) return;
+      state.serviceId = id;
+      markPressed('service', id);
+      renderSummary();
+    }
+
+    function renderDays() {
+      const container = $('[data-days]');
+      const today = new Date();
+      const days = Array.from({ length: schedule.bookingDaysAhead }, (_, i) => {
+        const date = addDays(today, i);
+        const iso = toISODate(date);
+        const works = worksOn(state.barberId!, iso);
+        const hasFree = works && getSlots(state.barberId!, iso, state.serviceId!).some((s) => s.available);
+        return { i, date, iso, works, hasFree };
+      });
+
+      if (!days.find((d) => d.iso === state.date && d.hasFree)) {
+        state.date = days.find((d) => d.hasFree)?.iso ?? null;
+      }
+
+      container.replaceChildren(
+        ...days.map((day) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = !day.hasFree;
+          btn.dataset.date = day.iso;
+          const selected = day.iso === state.date;
+          btn.className = [
+            'flex w-[4.25rem] shrink-0 snap-start flex-col items-center rounded-sm border py-3 transition-colors',
+            selected ? 'border-copper text-copper' : 'border-white/10 text-bone hover:border-white/40',
+            day.hasFree ? '' : 'cursor-not-allowed opacity-35 hover:border-white/10',
+          ].join(' ');
+          const label = day.i === 0 ? 'Hoy' : day.i === 1 ? 'Mañana' : weekdayShort(day.date);
+          const note = day.works ? (day.hasFree ? '' : 'sin cupo') : state.barberId === ANY_BARBER ? 'cerrado' : 'descansa';
+          btn.innerHTML = `
+            <span class="text-[10px] uppercase tracking-[0.15em] ${selected ? '' : 'text-muted'}">${label}</span>
+            <span class="mt-1 font-display text-2xl leading-none">${day.date.getDate()}</span>
+            <span class="mt-1 text-[10px] ${selected ? '' : 'text-muted'}">${note}&nbsp;</span>`;
+          btn.setAttribute('aria-pressed', String(selected));
+          btn.setAttribute('aria-label', formatDateLong(day.iso));
+          return btn;
+        }),
+      );
+      renderSlots();
+    }
+
+    function renderSlots() {
+      const container = $('[data-slots]');
+      const slots = state.date ? getSlots(state.barberId!, state.date, state.serviceId!) : [];
+      $('[data-slots-empty]').hidden = slots.some((s) => s.available);
+      container.replaceChildren(
+        ...slots.map((slot) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.time = slot.time;
+          btn.disabled = !slot.available;
+          btn.textContent = formatTime(slot.time);
+          btn.className = slot.available
+            ? 'h-11 rounded-sm border border-white/10 text-sm text-bone tabular-nums transition-colors hover:border-copper hover:text-copper'
+            : 'h-11 rounded-sm border border-white/5 text-sm text-muted/40 tabular-nums line-through cursor-not-allowed';
+          if (!slot.available) btn.setAttribute('aria-label', `${formatTime(slot.time)}, ocupado`);
+          return btn;
+        }),
+      );
+    }
+
+    // Eventos
+    root.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      const barber = target.closest<HTMLElement>('[data-barber]');
+      const service = target.closest<HTMLElement>('[data-service]');
+      const day = target.closest<HTMLButtonElement>('[data-date]');
+      const slot = target.closest<HTMLButtonElement>('[data-time]');
+
+      if (barber) selectBarber(barber.dataset.barber!);
+      else if (service) selectService(service.dataset.service!);
+      else if (day && !day.disabled) {
+        state.date = day.dataset.date!;
+        renderDays();
+      } else if (slot && !slot.disabled) {
+        state.time = slot.dataset.time!;
+        goTo(3);
+      } else if (target.closest('[data-back]')) {
+        goTo(((state.step as number) - 1) as Step);
+      } else if (target.closest('[data-restart]')) {
+        state.barberId = state.date = state.time = null;
+        form.reset();
+        markPressed('barber', null);
+        selectService(defaultServiceId!);
+        goTo(1);
+      }
+    });
+
+    // Filas de la sección "Servicios": dejan el servicio marcado para el paso 3
+    document.addEventListener('click', (event) => {
+      const link = (event.target as HTMLElement).closest<HTMLElement>('[data-pick-service]');
+      if (link) selectService(link.dataset.pickService!);
+    });
+
+    // Si el panel bloquea una hora en otra pestaña, el paso 2 se actualiza solo
+    window.addEventListener('storage', (e) => {
+      if (state.step === 2 && e.key && Object.values(STORAGE_KEYS).includes(e.key)) renderDays();
+    });
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const name = String(data.get('name') ?? '').trim().replace(/\s+/g, ' ');
+      const phone = String(data.get('phone') ?? '').replace(/\D/g, '').replace(/^57(?=3\d{9}$)/, '');
+
+      const nameOk = name.length >= 2;
+      const phoneOk = /^3\d{9}$/.test(phone);
+      $('[data-error="name"]').hidden = nameOk;
+      $('[data-error="phone"]').hidden = phoneOk;
+      if (!nameOk || !phoneOk) return;
+
+      const { date, time, serviceId } = state as Required<{ [K in keyof State]: string }>;
+      const barberId =
+        state.barberId === ANY_BARBER
+          ? pickBarber(date, serviceId, time)
+          : isSlotAvailable(state.barberId!, date, serviceId, time)
+            ? state.barberId
+            : null;
+
+      if (!barberId) {
+        alert('Esa hora se acaba de ocupar. Elige otra, por favor.');
+        goTo(2);
+        return;
+      }
+
+      const appointment = addAppointment({ barberId, serviceId, date, time, name, phone });
+      renderDone(appointment);
+      goTo('done');
+      root!.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    function renderDone(a: {
+      barberId: string;
+      serviceId: string;
+      date: string;
+      time: string;
+      name: string;
+      phone: string;
+    }) {
+      const service = getService(a.serviceId)!;
+      const barberName = getBarber(a.barberId)?.name ?? '';
+      const fields: Record<string, string> = {
+        barber: barberName,
+        service: service.name,
+        date: formatDateLong(a.date),
+        time: formatTime(a.time),
+        duration: formatDuration(service.duration),
+        price: formatCOP(service.price),
+        phone: a.phone.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3'),
+      };
+      Object.entries(fields).forEach(([key, value]) => {
+        $(`[data-done="${key}"]`).textContent = value;
+      });
+      $('[data-done-title]').textContent = `Listo, ${a.name.split(' ')[0]}.`;
+
+      const message = `Hola, reservé ${service.name} con ${barberName} para el ${formatDateLong(a.date).toLowerCase()} a las ${formatTime(a.time)}, a nombre de ${a.name}.`;
+      $<HTMLAnchorElement>('[data-done-whatsapp]').href =
+        `https://wa.me/${business.whatsapp}?text=${encodeURIComponent(message)}`;
+    }
+
+    // ?barbero=barbero-2 preselecciona desde un enlace externo
+    const preset = new URLSearchParams(location.search).get('barbero');
+    if (preset) selectBarber(preset);
+  }
+</script>
