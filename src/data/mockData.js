@@ -4,6 +4,8 @@
  * vive aquí. Edita este archivo y la página se actualiza sola.
  */
 
+const envWhatsApp = (import.meta.env.PUBLIC_WHATSAPP_NUMBER ?? '').replace(/\D/g, '');
+
 export const business = {
   name: 'El Cacique',
   city: 'Guacarí',
@@ -11,10 +13,10 @@ export const business = {
   address: 'Calle X Carrera X', // dirección de ejemplo
   since: 2014,
   // WhatsApp para los enlaces wa.me: formato internacional, sin "+" ni espacios.
-  // Valor FALSO a propósito (no es un número real). Cámbialo por el del local.
-  whatsapp: '570000000000',
+  // Se puede sobrescribir con PUBLIC_WHATSAPP_NUMBER en Vercel / .env.
+  whatsapp: envWhatsApp || '573014032320',
   // Cómo se muestra el número en la página.
-  whatsappDisplay: '30x 40x 2x2x',
+  whatsappDisplay: '301 403 2320',
   instagram: 'elcacique.barberia',
   payments: 'Efectivo, Nequi o Daviplata',
   // Pega aquí la URL "src" del iframe de Google Maps (Compartir > Insertar mapa).
@@ -194,7 +196,121 @@ export const raffle = {
   reserved: ['02', '58', '64', '99'],
 };
 
-/** Citas de ejemplo que aparecen cada día en el panel (solo si ese barbero trabaja hoy). */
+/** Nombres y teléfonos claramente falsos para generar citas de ejemplo en la demo. */
+const DEMO_NAMES = [
+  'Andrés Gómez',
+  'Julián Restrepo',
+  'Camilo Rojas',
+  'Mateo Castaño',
+  'Sebastián Mora',
+  'Felipe Vargas',
+  'Santiago Ospina',
+  'Juan David Pérez',
+  'Daniel Herrera',
+  'Nicolás Mejía',
+  'Diego Valencia',
+  'Alejandro Cruz',
+  'Esteban Zapata',
+  'Tomás Aguirre',
+  'Samuel Ríos',
+  'Martín Salazar',
+  'David Giraldo',
+  'Kevin Torres',
+  'Carlos Muñoz',
+  'Luis Fernando Díaz',
+  'Brayan López',
+  'Cristian Cardona',
+  'Jhonatan Arias',
+  'Óscar Ramírez',
+];
+
+function toMinutesLocal(time) {
+  const [h, m] = time.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function fromMinutesLocal(total) {
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+function toISODateLocal(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function shuffle(list) {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * Genera citas de ejemplo realistas (aleatorias) para los 3 barberos
+ * en hoy y los próximos días, dejando siempre huecos libres distintos.
+ */
+export function generateDemoAppointments(baseDate = new Date()) {
+  const serviceId = services[0]?.id ?? 'corte-normal';
+  const results = [];
+  let phoneSeq = 1;
+  let nameIndex = Math.floor(Math.random() * DEMO_NAMES.length);
+
+  for (let offset = 0; offset < schedule.bookingDaysAhead; offset++) {
+    const day = new Date(baseDate);
+    day.setDate(baseDate.getDate() + offset);
+    const iso = toISODateLocal(day);
+
+    // Más ocupado hoy y mañana; más despejado en días lejanos.
+    const minRate = offset === 0 ? 0.42 : offset <= 2 ? 0.3 : offset <= 5 ? 0.18 : 0.1;
+    const maxRate = offset === 0 ? 0.65 : offset <= 2 ? 0.52 : offset <= 5 ? 0.38 : 0.25;
+
+    for (const barber of barbers) {
+      const hours = barber.days[day.getDay()];
+      if (!hours) continue;
+
+      const slots = [];
+      const close = toMinutesLocal(hours.close);
+      for (let m = toMinutesLocal(hours.open); m + schedule.slotMinutes <= close; m += schedule.slotMinutes) {
+        slots.push(fromMinutesLocal(m));
+      }
+      if (!slots.length) continue;
+
+      const rate = minRate + Math.random() * (maxRate - minRate);
+      // Nunca llenar el día completo: dejar siempre al menos 3 huecos libres.
+      const maxBusy = Math.max(0, slots.length - 3);
+      const targetCount = Math.min(maxBusy, Math.max(offset === 0 ? 2 : 1, Math.round(slots.length * rate)));
+
+      const picked = shuffle(slots).slice(0, targetCount).sort();
+
+      for (const time of picked) {
+        const name = DEMO_NAMES[nameIndex % DEMO_NAMES.length];
+        nameIndex += 1 + Math.floor(Math.random() * 3);
+        const phone = `300${String(phoneSeq).padStart(7, '0')}`;
+        phoneSeq += 1;
+
+        results.push({
+          id: `demo-${iso}-${barber.id}-${time.replace(':', '')}`,
+          barberId: barber.id,
+          serviceId,
+          date: iso,
+          time,
+          name,
+          phone,
+          status: 'pendiente',
+          source: 'demo',
+        });
+      }
+    }
+  }
+
+  return results;
+}
+
+/** Referencia base (se mantienen teléfonos falsos). */
 export const demoAppointments = [
   { barberId: 'barbero-1', time: '09:30', serviceId: 'corte-normal', name: 'Andrés Gómez', phone: '3000000001' },
   { barberId: 'barbero-1', time: '11:00', serviceId: 'corte-normal', name: 'Julián Restrepo', phone: '3000000002' },

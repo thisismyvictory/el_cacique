@@ -19,6 +19,13 @@ const defaultServiceId = services[0]?.id;
     </div>
 
     <div class="mt-10 md:mt-0" aria-live="polite">
+      <p
+        class="mb-6 rounded-sm border border-copper/40 bg-copper/10 px-4 py-3 text-sm text-bone"
+        data-notice
+        role="status"
+        hidden
+      ></p>
+
       <!-- Progreso -->
       <div data-progress>
         <div class="flex gap-1.5" aria-hidden="true">
@@ -98,6 +105,25 @@ const defaultServiceId = services[0]?.id;
             </button>
           </li>
         </ul>
+
+        <!-- Mis citas guardadas en este navegador -->
+        <div class="mt-8 border-t border-white/10 pt-5">
+          <button
+            type="button"
+            class="text-xs text-muted underline decoration-white/20 underline-offset-4 transition-colors hover:text-bone hover:decoration-copper"
+            data-toggle-my-bookings
+            aria-expanded="false"
+            aria-controls="mis-citas-lista"
+          >
+            ¿Ya tienes cita? Ver o cancelar
+          </button>
+          <div id="mis-citas-lista" class="mt-4" data-my-bookings hidden>
+            <ul class="border-t border-white/10" data-my-bookings-list></ul>
+            <p class="py-4 text-xs text-muted" data-my-bookings-empty hidden>
+              No tienes citas activas guardadas en este navegador.
+            </p>
+          </div>
+        </div>
       </div>
 
       <!-- Paso 2: día y hora -->
@@ -217,15 +243,32 @@ const defaultServiceId = services[0]?.id;
         </dl>
 
         <p class="mt-6 text-sm leading-relaxed text-muted">
-          Llega cinco minutos antes. Si no alcanzas a venir, avísanos por WhatsApp y liberamos la hora.
+          Llega cinco minutos antes. Si necesitas mover o cancelar la hora, puedes hacerlo aquí mismo o avisarnos por WhatsApp.
         </p>
-        <div class="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
-          <a class="btn btn-primary" target="_blank" rel="noopener" data-done-whatsapp>
+        <div class="mt-8 flex flex-wrap items-center gap-3">
+          <a class="btn btn-primary w-full sm:w-auto" target="_blank" rel="noopener" data-done-whatsapp>
             <Icon name="whatsapp" size={16} /> Enviar por WhatsApp
           </a>
           <button
             type="button"
-            class="text-sm text-bone underline decoration-white/25 underline-offset-[6px] hover:decoration-copper"
+            class="btn btn-ghost w-full border-red-400/35 text-red-200 hover:border-red-400 hover:bg-red-500/10 sm:w-auto"
+            data-done-cancel
+          >
+            Cancelar cita
+          </button>
+        </div>
+        <div class="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+          <a
+            class="text-muted underline decoration-white/25 underline-offset-[6px] transition-colors hover:text-bone hover:decoration-copper"
+            target="_blank"
+            rel="noopener"
+            data-done-change-wa
+          >
+            Cambiar / avisar por WhatsApp
+          </a>
+          <button
+            type="button"
+            class="text-bone underline decoration-white/25 underline-offset-[6px] transition-colors hover:decoration-copper"
             data-restart
           >
             Agendar otro turno
@@ -257,15 +300,31 @@ const defaultServiceId = services[0]?.id;
     pickBarber,
     worksOn,
   } from '../scripts/agenda.js';
-  import { STORAGE_KEYS, addAppointment, ensureDemo } from '../scripts/store.js';
+  import {
+    STORAGE_KEYS,
+    addAppointment,
+    deleteAppointment,
+    ensureDemo,
+    getClientAppointments,
+  } from '../scripts/store.js';
 
   type Step = 1 | 2 | 3 | 'done';
+  type Appointment = {
+    id: string;
+    barberId: string;
+    serviceId: string;
+    date: string;
+    time: string;
+    name: string;
+    phone: string;
+  };
   type State = {
     step: Step;
     barberId: string | null;
     serviceId: string | null;
     date: string | null;
     time: string | null;
+    lastAppointmentId: string | null;
   };
 
   const root = document.querySelector<HTMLElement>('[data-booking]');
@@ -274,7 +333,14 @@ const defaultServiceId = services[0]?.id;
     ensureDemo();
 
     const $ = <T extends Element = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
-    const state: State = { step: 1, barberId: null, serviceId: defaultServiceId, date: null, time: null };
+    const state: State = {
+      step: 1,
+      barberId: null,
+      serviceId: defaultServiceId,
+      date: null,
+      time: null,
+      lastAppointmentId: null,
+    };
 
     const titles: Record<number, string> = {
       1: 'Elige el barbero',
@@ -285,6 +351,62 @@ const defaultServiceId = services[0]?.id;
 
     const barberLabel = (id: string | null) =>
       id === ANY_BARBER ? 'Cualquiera disponible' : (getBarber(id)?.name ?? '');
+
+    function setNotice(text = '') {
+      const notice = $('[data-notice]');
+      notice.textContent = text;
+      notice.hidden = !text;
+    }
+
+    function renderMyBookings() {
+      const panel = $('[data-my-bookings]');
+      if (panel.hidden) return;
+      const list = $('[data-my-bookings-list]');
+      const empty = $('[data-my-bookings-empty]');
+      const items = getClientAppointments() as Appointment[];
+
+      empty.hidden = items.length > 0;
+      list.replaceChildren(
+        ...items.map((a) => {
+          const service = getService(a.serviceId);
+          const barberName = getBarber(a.barberId)?.name ?? '';
+
+          const li = document.createElement('li');
+          li.className = 'flex flex-col gap-3 border-b border-white/10 py-4 sm:flex-row sm:items-center sm:justify-between';
+
+          const info = document.createElement('div');
+          info.className = 'min-w-0 text-sm';
+
+          const title = document.createElement('p');
+          title.className = 'text-bone';
+          title.textContent = `${formatDateLong(a.date)} · ${formatTime(a.time)}`;
+
+          const meta = document.createElement('p');
+          meta.className = 'mt-0.5 text-xs text-muted';
+          meta.textContent = `${barberName} · ${service?.name ?? a.serviceId} · ${a.name}`;
+
+          info.append(title, meta);
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.cancelMine = a.id;
+          btn.className =
+            'btn-sm h-10 shrink-0 justify-center border-red-400/35 px-4 text-xs text-red-200 hover:border-red-400 hover:bg-red-500/10 sm:h-9';
+          btn.textContent = 'Cancelar cita';
+
+          li.append(info, btn);
+          return li;
+        }),
+      );
+    }
+
+    function resetToStart() {
+      state.barberId = state.date = state.time = state.lastAppointmentId = null;
+      form.reset();
+      markPressed('barber', null);
+      selectService(defaultServiceId!);
+      goTo(1);
+    }
 
     function goTo(step: Step) {
       state.step = step;
@@ -413,8 +535,10 @@ const defaultServiceId = services[0]?.id;
       const day = target.closest<HTMLButtonElement>('[data-date]');
       const slot = target.closest<HTMLButtonElement>('[data-time]');
 
-      if (barber) selectBarber(barber.dataset.barber!);
-      else if (service) selectService(service.dataset.service!);
+      if (barber) {
+        setNotice('');
+        selectBarber(barber.dataset.barber!);
+      } else if (service) selectService(service.dataset.service!);
       else if (day && !day.disabled) {
         state.date = day.dataset.date!;
         renderDays();
@@ -424,11 +548,30 @@ const defaultServiceId = services[0]?.id;
       } else if (target.closest('[data-back]')) {
         goTo(((state.step as number) - 1) as Step);
       } else if (target.closest('[data-restart]')) {
-        state.barberId = state.date = state.time = null;
-        form.reset();
-        markPressed('barber', null);
-        selectService(defaultServiceId!);
-        goTo(1);
+        setNotice('');
+        resetToStart();
+      } else if (target.closest('[data-done-cancel]')) {
+        if (!state.lastAppointmentId) return;
+        if (!confirm('¿Seguro que quieres cancelar esta cita? La hora quedará libre al instante.')) return;
+        deleteAppointment(state.lastAppointmentId);
+        renderMyBookings();
+        resetToStart();
+        setNotice('Cita cancelada. La hora ya quedó libre.');
+        root!.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (target.closest('[data-toggle-my-bookings]')) {
+        const trigger = target.closest<HTMLButtonElement>('[data-toggle-my-bookings]')!;
+        const panel = $('[data-my-bookings]');
+        const willOpen = panel.hidden;
+        panel.hidden = !willOpen;
+        trigger.setAttribute('aria-expanded', String(willOpen));
+        if (willOpen) renderMyBookings();
+      } else if (target.closest('[data-cancel-mine]')) {
+        const id = target.closest<HTMLElement>('[data-cancel-mine]')!.dataset.cancelMine!;
+        if (!confirm('¿Cancelar esta cita? La hora quedará libre al instante.')) return;
+        deleteAppointment(id);
+        renderMyBookings();
+        if (state.step === 2) renderDays();
+        setNotice('Cita cancelada. La hora ya quedó libre.');
       }
     });
 
@@ -438,9 +581,11 @@ const defaultServiceId = services[0]?.id;
       if (link) selectService(link.dataset.pickService!);
     });
 
-    // Si el panel bloquea una hora en otra pestaña, el paso 2 se actualiza solo
+    // Si el panel bloquea o cancela una hora en otra pestaña, se actualiza solo
     window.addEventListener('storage', (e) => {
-      if (state.step === 2 && e.key && Object.values(STORAGE_KEYS).includes(e.key)) renderDays();
+      if (!e.key || !Object.values(STORAGE_KEYS).includes(e.key)) return;
+      if (state.step === 2) renderDays();
+      renderMyBookings();
     });
 
     form.addEventListener('submit', (event) => {
@@ -470,19 +615,15 @@ const defaultServiceId = services[0]?.id;
       }
 
       const appointment = addAppointment({ barberId, serviceId, date, time, name, phone });
+      state.lastAppointmentId = appointment.id;
+      setNotice('');
       renderDone(appointment);
       goTo('done');
+      renderMyBookings();
       root!.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
-    function renderDone(a: {
-      barberId: string;
-      serviceId: string;
-      date: string;
-      time: string;
-      name: string;
-      phone: string;
-    }) {
+    function renderDone(a: Appointment) {
       const service = getService(a.serviceId)!;
       const barberName = getBarber(a.barberId)?.name ?? '';
       const fields: Record<string, string> = {
@@ -499,9 +640,15 @@ const defaultServiceId = services[0]?.id;
       });
       $('[data-done-title]').textContent = `Listo, ${a.name.split(' ')[0]}.`;
 
-      const message = `Hola, reservé ${service.name} con ${barberName} para el ${formatDateLong(a.date).toLowerCase()} a las ${formatTime(a.time)}, a nombre de ${a.name}.`;
+      const dateLabel = formatDateLong(a.date).toLowerCase();
+      const timeLabel = formatTime(a.time);
+      const message = `Hola, reservé ${service.name} con ${barberName} para el ${dateLabel} a las ${timeLabel}, a nombre de ${a.name}.`;
       $<HTMLAnchorElement>('[data-done-whatsapp]').href =
         `https://wa.me/${business.whatsapp}?text=${encodeURIComponent(message)}`;
+
+      const changeMessage = `Hola, tengo una reserva de ${service.name} con ${barberName} el ${dateLabel} a las ${timeLabel} (a nombre de ${a.name}) y quiero cambiarla o avisar.`;
+      $<HTMLAnchorElement>('[data-done-change-wa]').href =
+        `https://wa.me/${business.whatsapp}?text=${encodeURIComponent(changeMessage)}`;
     }
 
     // ?barbero=barbero-2 preselecciona desde un enlace externo

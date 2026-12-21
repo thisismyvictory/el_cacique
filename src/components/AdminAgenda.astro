@@ -138,8 +138,13 @@ import Icon from './Icon.astro';
     return node;
   }
 
-  function action(label: string, act: string, value: string, primary = false) {
-    const btn = h('button', primary ? 'btn-sm border-copper bg-copper text-ink hover:bg-copper-soft' : 'btn-sm', label);
+  function action(label: string, act: string, value: string, variant: 'default' | 'primary' | 'danger' = 'default') {
+    const styles = {
+      default: 'btn-sm h-10 px-3.5 sm:h-9',
+      primary: 'btn-sm h-10 border-copper bg-copper px-3.5 text-ink hover:bg-copper-soft sm:h-9',
+      danger: 'btn-sm h-10 border-red-400/35 px-3.5 text-red-200 hover:border-red-400 hover:bg-red-500/10 sm:h-9',
+    };
+    const btn = h('button', styles[variant], label);
     btn.setAttribute('type', 'button');
     btn.dataset.action = act;
     btn.dataset.value = value;
@@ -153,14 +158,14 @@ import Icon from './Icon.astro';
     const done = a.status === 'completada';
     const phone = a.phone.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3');
 
-    const wa = h('a', 'btn-sm', 'WhatsApp') as HTMLAnchorElement;
+    const wa = h('a', 'btn-sm h-10 px-3.5 sm:h-9', 'WhatsApp') as HTMLAnchorElement;
     wa.href = `https://wa.me/57${a.phone}`;
     wa.target = '_blank';
     wa.rel = 'noopener';
 
     const actions = done
       ? [action('Deshacer', 'pending', a.id), wa]
-      : [action('Completada', 'complete', a.id, true), action('Cancelar', 'cancel', a.id), wa];
+      : [action('Completada', 'complete', a.id, 'primary'), action('Cancelar cita', 'cancel', a.id, 'danger'), wa];
 
     return h(
       'li',

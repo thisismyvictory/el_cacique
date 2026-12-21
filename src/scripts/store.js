@@ -4,18 +4,24 @@
  *         status: "pendiente" | "completada" | "cancelada", source: "demo" | "web" }
  * Bloqueos por barbero: { "barbero-1": { "2026-12-19": ["15:00", "15:30"] } }
  */
-import { barbers, demoAppointments } from '../data/mockData.js';
+import { generateDemoAppointments } from '../data/mockData.js';
 import { toISODate } from './format.js';
-import { getBarberHours } from './schedule.js';
 
 const KEYS = {
-  appointments: 'elcacique:citas:v2',
-  blocks: 'elcacique:bloqueos:v2',
-  demoDay: 'elcacique:demo-dia:v2',
+  appointments: 'elcacique:citas:v3',
+  blocks: 'elcacique:bloqueos:v3',
+  demoDay: 'elcacique:demo-dia:v3',
 };
 
-/** Datos de la versión anterior (sin barberos). Se borran al cargar. */
-const LEGACY_KEYS = ['elcacique:citas:v1', 'elcacique:bloqueos:v1', 'elcacique:demo-dia:v1'];
+/** Datos de versiones anteriores. Se borran al cargar. */
+const LEGACY_KEYS = [
+  'elcacique:citas:v1',
+  'elcacique:bloqueos:v1',
+  'elcacique:demo-dia:v1',
+  'elcacique:citas:v2',
+  'elcacique:bloqueos:v2',
+  'elcacique:demo-dia:v2',
+];
 
 function read(key, fallback) {
   try {
@@ -27,23 +33,19 @@ function read(key, fallback) {
 
 const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 
-/** Pone las citas de ejemplo en el día de hoy (una vez por día). */
+/** Carga citas de ejemplo realistas para hoy y los próximos días (una vez por día). */
 export function ensureDemo() {
   LEGACY_KEYS.forEach((k) => localStorage.removeItem(k));
   const now = new Date();
   const today = toISODate(now);
   if (localStorage.getItem(KEYS.demoDay) === today) return;
   const own = read(KEYS.appointments, []).filter((a) => a.source !== 'demo');
-  const worksToday = (id) => !!getBarberHours(barbers.find((b) => b.id === id), now);
-  const demos = demoAppointments
-    .filter((d) => worksToday(d.barberId))
-    .map((d, i) => ({
-      ...d,
-      id: `demo-${today}-${i}`,
-      date: today,
-      status: 'pendiente',
-      source: 'demo',
-    }));
+  const taken = new Set(
+    own.filter((a) => a.status !== 'cancelada').map((a) => `${a.barberId}|${a.date}|${a.time}`),
+  );
+  const demos = generateDemoAppointments(now).filter(
+    (d) => !taken.has(`${d.barberId}|${d.date}|${d.time}`),
+  );
   write(KEYS.appointments, [...demos, ...own]);
   localStorage.setItem(KEYS.demoDay, today);
 }
@@ -84,6 +86,20 @@ export function updateStatus(id, status) {
     getAllAppointments().map((a) => (a.id === id ? { ...a, status } : a)),
   );
 }
+
+/** Elimina definitivamente una cita de localStorage (libera la hora al instante). */
+export function deleteAppointment(id) {
+  write(
+    KEYS.appointments,
+    getAllAppointments().filter((a) => a.id !== id),
+  );
+}
+
+/** Citas activas creadas por este navegador desde el formulario de reserva. */
+export const getClientAppointments = () =>
+  getAllAppointments()
+    .filter((a) => a.source === 'web' && a.status !== 'cancelada')
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 
 export const getBlocks = (barberId, date) => read(KEYS.blocks, {})[barberId]?.[date] ?? [];
 
